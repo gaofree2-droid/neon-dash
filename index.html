@@ -1,0 +1,710 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0b1a">
+<title>Neon Dash 霓虹冲刺 | Telegram Mini Game</title>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:#0a0b1a;color:#e0e8f0;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:480px;margin:0 auto;position:relative;overflow:hidden}
+#starfield{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 50% 0%,#12142e 0%,#0a0b1a 70%)}
+.star{position:absolute;border-radius:50%;background:#fff;animation:twinkle var(--dur,3s) ease-in-out infinite alternate}
+@keyframes twinkle{0%{opacity:0.15;transform:scale(0.7)}100%{opacity:0.9;transform:scale(1.1)}}
+.hud{position:absolute;top:8px;left:0;right:0;z-index:20;display:flex;justify-content:space-between;align-items:flex-start;padding:0 12px;pointer-events:none}
+.hud-item{text-align:center}
+.hud-label{font-size:9px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:1px}
+.hud-value{font-size:22px;font-weight:900;background:linear-gradient(135deg,#facc15,#f59e0b);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hud-gems{font-size:22px;font-weight:900;background:linear-gradient(135deg,#22d3a7,#0ea5e9);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+#speedBar{position:absolute;bottom:100px;left:12px;right:12px;z-index:20;height:4px;border-radius:2px;background:rgba(255,255,255,0.08);overflow:hidden;pointer-events:none}
+#speedFill{height:100%;width:0%;background:linear-gradient(90deg,#22d3a7,#facc15,#ff4757);border-radius:2px;transition:width 0.3s}
+#gameCanvas{position:absolute;inset:0;z-index:5;touch-action:none}
+.bottom-bar{position:absolute;bottom:0;left:0;right:0;z-index:20;padding:6px 10px calc(8px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;align-items:center;background:linear-gradient(0deg,rgba(10,11,26,0.95) 60%,transparent 100%)}
+.power-btn{flex:1;padding:10px 6px;border:none;border-radius:10px;font-size:11px;font-weight:700;color:#fff;cursor:pointer;transition:transform 0.1s,opacity 0.2s}
+.power-btn:active{transform:scale(0.93)}
+.power-btn:disabled{opacity:0.35;pointer-events:none}
+.btn-shield{background:linear-gradient(135deg,#0ea5e9,#6366f1);box-shadow:0 2px 12px rgba(14,165,233,0.3)}
+.btn-magnet{background:linear-gradient(135deg,#a855f7,#ec4899);box-shadow:0 2px 12px rgba(168,85,247,0.3)}
+.btn-ad{background:linear-gradient(135deg,#ec4899,#f59e0b);box-shadow:0 2px 12px rgba(236,72,153,0.3);font-size:10px}
+.banner-zone{position:absolute;bottom:50px;left:0;right:0;z-index:15;height:44px;background:rgba(255,255,255,0.02);border-top:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;justify-content:center;font-size:10px;color:rgba(255,255,255,0.18)}
+.banner-zone .banner-placeholder{text-align:center;animation:bannerPulse 3s ease-in-out infinite}
+@keyframes bannerPulse{0%,100%{opacity:0.4}50%{opacity:0.8}}
+.banner-zone .banner-label{font-size:8px;color:rgba(255,255,255,0.1);text-transform:uppercase;letter-spacing:1px}
+.modal-overlay{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,0.75);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 0.3s}
+.modal-overlay.active{opacity:1;pointer-events:all}
+.modal-card{background:linear-gradient(180deg,#1a1d3a,#12142e);border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:24px 20px;text-align:center;max-width:300px;width:90%}
+.modal-card h3{font-size:20px;margin-bottom:8px}
+.modal-card p{font-size:13px;color:rgba(255,255,255,0.55);margin-bottom:16px;line-height:1.5}
+.modal-btns{display:flex;gap:10px}
+.modal-btn{padding:12px 20px;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;transition:transform 0.1s}
+.modal-btn:active{transform:scale(0.95)}
+.modal-btn.primary{background:linear-gradient(135deg,#a855f7,#ec4899);color:#fff;flex:2}
+.modal-btn.secondary{background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.55);flex:1}
+.toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:200;padding:10px 20px;border-radius:20px;background:rgba(0,0,0,0.85);color:#fff;font-size:13px;font-weight:600;pointer-events:none;animation:toastIn 0.3s ease,toastOut 0.3s ease 1.7s forwards}
+@keyframes toastIn{0%{opacity:0;transform:translateX(-50%) translateY(-10px)}100%{opacity:1;transform:translateX(-50%) translateY(0)}}
+@keyframes toastOut{0%{opacity:1}100%{opacity:0}}
+</style>
+</head>
+<body>
+<div id="starfield"></div>
+<div id="app">
+  <canvas id="gameCanvas"></canvas>
+  <div class="hud" id="hud">
+    <div class="hud-item"><div class="hud-label">距离</div><div class="hud-value" id="distVal">0m</div></div>
+    <div class="hud-item"><div class="hud-label">宝石</div><div class="hud-gems" id="gemVal">0</div></div>
+    <div class="hud-item"><div class="hud-label">最佳</div><div class="hud-gems" id="bestVal">0m</div></div>
+  </div>
+  <div id="speedBar"><div id="speedFill"></div></div>
+  <div class="banner-zone" id="bannerZone"><div class="banner-placeholder"><div class="banner-label">- 广告 -</div>ADSGRAM</div></div>
+  <div class="bottom-bar">
+    <button class="power-btn btn-shield" id="btnShield">🛡️ 护盾 (2)</button>
+    <button class="power-btn btn-magnet" id="btnMagnet">🧲 磁铁 (2)</button>
+    <button class="power-btn btn-ad" id="btnGetPower">📺 道具</button>
+    <button class="power-btn btn-shield" id="btnStart" style="background:linear-gradient(135deg,#22d3a7,#0ea5e9);box-shadow:0 2px 12px rgba(34,211,167,0.3)">▶ 开始</button>
+  </div>
+</div>
+<div class="modal-overlay" id="adModal">
+  <div class="modal-card">
+    <h3 style="color:#facc15">📺 获取道具</h3>
+    <p>观看广告获得<br><b>+2 护盾 +2 磁铁</b></p>
+    <div class="modal-btns">
+      <button class="modal-btn secondary" id="btnAdCancel">取消</button>
+      <button class="modal-btn primary" id="btnAdConfirm">📺 观看广告</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="reviveModal">
+  <div class="modal-card">
+    <h3 style="color:#ff4757">💥 撞毁！</h3>
+    <p>距离 <b id="reviveDist">0m</b><br>宝石 <b id="reviveGems">0</b></p>
+    <p style="margin-top:4px">看广告使用<b>护盾复活</b>继续！</p>
+    <div class="modal-btns">
+      <button class="modal-btn secondary" id="btnReviveEnd">结束</button>
+      <button class="modal-btn primary" id="btnReviveWatch">📺 复活</button>
+    </div>
+  </div>
+</div>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://sdk.adsgram.ai/js/adsgram.min.js"></script>
+<script>
+(function(){
+"use strict";
+var ADSGRAM_BLOCK_ID = "YOUR_BLOCK_ID";
+var $ = function(id){ return document.getElementById(id); };
+var canvas = $("gameCanvas");
+var ctx = canvas.getContext("2d");
+var W, H, dpr, laneW, lanesX;
+var gameState = "menu";
+var scoreDist = 0, scoreGems = 0, bestDist = 0;
+var speed = 3, baseSpeed = 3, maxSpeed = 14;
+var playerLane = 1;
+var obstacles = [], gems = [], particles = [];
+var shieldActive = false, magnetActive = false;
+var shieldTimer = 0, magnetTimer = 0;
+var shieldsLeft = 2, magnetsLeft = 2;
+var obstacleTimer = 0, gemTimer = 0;
+var shakeAmount = 0, flashAlpha = 0;
+var adCooldown = 0, reviveUsed = false;
+var laneSwitchAnim = 0, laneSwitchFrom = 0;
+var distanceCounter = 0;
+var animFrame;
+
+// roundRect polyfill
+if(!ctx.roundRect){
+  ctx.roundRect = function(x,y,w,h,r){
+    if(typeof r==="number") r = {tl:r,tr:r,br:r,bl:r};
+    ctx.beginPath();
+    ctx.moveTo(x+r.tl,y);
+    ctx.lineTo(x+w-r.tr,y);
+    ctx.quadraticCurveTo(x+w,y,x+w,y+r.tr);
+    ctx.lineTo(x+w,y+h-r.br);
+    ctx.quadraticCurveTo(x+w,y+h,x+w-r.br,y+h);
+    ctx.lineTo(x+r.bl,y+h);
+    ctx.quadraticCurveTo(x,y+h,x,y+h-r.bl);
+    ctx.lineTo(x,y+r.tl);
+    ctx.quadraticCurveTo(x,y,x+r.tl,y);
+    ctx.closePath();
+  };
+}
+
+function resize(){
+  var app = $("app");
+  W = app.clientWidth;
+  H = app.clientHeight;
+  dpr = window.devicePixelRatio || 1;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  canvas.style.width = W + "px";
+  canvas.style.height = H + "px";
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.scale(dpr, dpr);
+  var oldLW = laneW || 0;
+  laneW = W / 3;
+  lanesX = [laneW*0.5, laneW*1.5, laneW*2.5];
+  if(oldLW && oldLW !== laneW){
+    obstacles.forEach(function(o){ o.x = lanesX[o.lane] - o.w/2; o.w = o.w/oldLW*laneW; });
+    gems.forEach(function(g){ g.x = lanesX[g.lane] + (Math.random()-0.5)*laneW*0.5; });
+  }
+}
+
+function spawnObstacle(){
+  var lane = Math.floor(Math.random()*3);
+  var w = laneW * (0.55 + Math.random()*0.35);
+  var h = 18 + Math.random()*24;
+  obstacles.push({
+    lane: lane, x: lanesX[lane] - w/2, y: -h - Math.random()*120,
+    w: w, h: h, speed: speed + Math.random()*1.5, passed: false
+  });
+  if(Math.random() < 0.35 + speed*0.01){
+    var l2 = Math.floor(Math.random()*3);
+    var lastLane = obstacles.length > 1 ? obstacles[obstacles.length-2].lane : -1;
+    if(l2 !== lastLane){
+      var w2 = laneW * (0.5 + Math.random()*0.3);
+      obstacles.push({
+        lane: l2, x: lanesX[l2] - w2/2,
+        y: obstacles[obstacles.length-1].y - 30 - Math.random()*80,
+        w: w2, h: 18 + Math.random()*20,
+        speed: speed + Math.random()*1.5, passed: false
+      });
+    }
+  }
+}
+
+function spawnGem(){
+  var lane = Math.floor(Math.random()*3);
+  var size = 8 + Math.random()*10;
+  gems.push({
+    lane: lane, x: lanesX[lane] + (Math.random()-0.5)*laneW*0.5,
+    y: -size - Math.random()*60, size: size,
+    speed: speed + Math.random(), rotation: Math.random()*Math.PI*2,
+    rotSpeed: (Math.random()-0.5)*0.08
+  });
+}
+
+function spawnParticles(x, y, color, count, spread){
+  for(var i=0; i<count; i++){
+    var angle = Math.random()*Math.PI*2;
+    var spd = 2 + Math.random()*spread;
+    particles.push({
+      x: x, y: y, vx: Math.cos(angle)*spd, vy: Math.sin(angle)*spd,
+      life: 1, decay: 0.02 + Math.random()*0.04,
+      size: 2 + Math.random()*3, color: color
+    });
+  }
+}
+
+function playerCX(){ return lanesX[playerLane]; }
+function playerCY(){ return H - 90; }
+function shouldDraw(){ return gameState !== "menu"; }
+
+function drawRoad(){
+  ctx.fillStyle = "rgba(255,255,255,0.03)";
+  ctx.fillRect(0, 0, W, H);
+  for(var i=0; i<3; i++){
+    ctx.strokeStyle = "rgba(255,255,255,0.04)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([20, 30]);
+    ctx.lineDashOffset = -distanceCounter % 50;
+    ctx.beginPath();
+    ctx.moveTo(laneW*(i+1), 0);
+    ctx.lineTo(laneW*(i+1), H);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function drawPlayer(){
+  var cx = playerCX();
+  if(laneSwitchAnim > 0){
+    cx = lanesX[laneSwitchFrom] + (lanesX[playerLane] - lanesX[laneSwitchFrom]) * (1 - laneSwitchAnim);
+  }
+  var cy = playerCY();
+  ctx.save();
+  ctx.translate(cx, cy);
+  if(shieldActive){
+    ctx.beginPath();
+    ctx.arc(0, 0, 24, 0, Math.PI*2);
+    ctx.strokeStyle = "rgba(14,165,233,0.5)";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(14,165,233,0.2)";
+    ctx.lineWidth = 8;
+    ctx.stroke();
+  }
+  var grad = ctx.createLinearGradient(0, -20, 0, 20);
+  grad.addColorStop(0, "#fff");
+  grad.addColorStop(0.2, "#00f0ff");
+  grad.addColorStop(1, "#0a5c8a");
+  ctx.beginPath();
+  ctx.moveTo(0, -20);
+  ctx.lineTo(-16, 18);
+  ctx.lineTo(16, 18);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.shadowColor = "rgba(0,240,255,0.6)";
+  ctx.shadowBlur = 20;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.beginPath();
+  ctx.moveTo(0, -8);
+  ctx.lineTo(-6, 14);
+  ctx.lineTo(6, 14);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(255,255,255,0.15)";
+  ctx.fill();
+  var thr = Math.sin(Date.now()*0.02)*3;
+  ctx.beginPath();
+  ctx.moveTo(-6, 18);
+  ctx.lineTo(-10, 22+thr);
+  ctx.lineTo(-3, 20);
+  ctx.closePath();
+  ctx.fillStyle = "rgba(0,240,255,0.4)";
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(6, 18);
+  ctx.lineTo(10, 22+thr);
+  ctx.lineTo(3, 20);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawObstacles(){
+  for(var i=0; i<obstacles.length; i++){
+    var o = obstacles[i];
+    var grad = ctx.createLinearGradient(o.x, o.y, o.x, o.y+o.h);
+    grad.addColorStop(0, "#ff6b7a");
+    grad.addColorStop(0.5, "#ff4757");
+    grad.addColorStop(1, "#8b0000");
+    ctx.fillStyle = grad;
+    ctx.shadowColor = "rgba(255,71,87,0.5)";
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.roundRect(o.x, o.y, o.w, o.h, 4);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255,255,255,0.15)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(o.x+2, o.y+2, o.w-4, o.h-4, 2);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    ctx.beginPath();
+    ctx.arc(o.x+o.w/2, o.y+o.h*0.3, o.w*0.25, 0, Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function drawGems(){
+  for(var i=0; i<gems.length; i++){
+    var g = gems[i];
+    ctx.save();
+    ctx.translate(g.x, g.y);
+    ctx.rotate(g.rotation);
+    var s = g.size;
+    ctx.beginPath();
+    ctx.moveTo(0, -s);
+    ctx.lineTo(s*0.6, 0);
+    ctx.lineTo(0, s);
+    ctx.lineTo(-s*0.6, 0);
+    ctx.closePath();
+    var grad = ctx.createRadialGradient(0, -s*0.2, s*0.05, 0, 0, s);
+    grad.addColorStop(0, "#fff");
+    grad.addColorStop(0.3, "#facc15");
+    grad.addColorStop(1, "#b8860b");
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.shadowColor = "rgba(250,204,21,0.7)";
+    ctx.shadowBlur = 12;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.moveTo(0, -s*0.5);
+    ctx.lineTo(s*0.25, -s*0.1);
+    ctx.lineTo(0, s*0.2);
+    ctx.lineTo(-s*0.25, -s*0.1);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(255,255,255,0.3)";
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawParticles(){
+  for(var i=0; i<particles.length; i++){
+    var p = particles[i];
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawMenu(){
+  ctx.fillStyle = "rgba(0,0,0,0.4)";
+  ctx.fillRect(0, 0, W, H);
+  var t = Date.now()*0.001;
+  var titleGrad = ctx.createLinearGradient(0, H*0.3, 0, H*0.4);
+  titleGrad.addColorStop(0, "#00f0ff");
+  titleGrad.addColorStop(1, "#a855f7");
+  ctx.fillStyle = titleGrad;
+  ctx.font = "900 36px system-ui";
+  ctx.textAlign = "center";
+  ctx.fillText("NEON DASH", W/2, H*0.35);
+  ctx.fillStyle = "rgba(255,255,255,0.5)";
+  ctx.font = "14px system-ui";
+  ctx.fillText("霓虹冲刺", W/2, H*0.35+30);
+  ctx.fillStyle = "rgba(255,255,255,0.6)";
+  ctx.font = "bold 18px system-ui";
+  var ps = 1 + Math.sin(t*3)*0.05;
+  ctx.save();
+  ctx.translate(W/2, H*0.55);
+  ctx.scale(ps, ps);
+  ctx.fillText("👆 点击左右切换车道", 0, 0);
+  ctx.restore();
+  ctx.fillStyle = "rgba(255,255,255,0.35)";
+  ctx.font = "13px system-ui";
+  ctx.fillText("躲避红色障碍 · 收集金色宝石", W/2, H*0.55+30);
+  if(bestDist > 0){
+    ctx.fillStyle = "rgba(255,255,255,0.4)";
+    ctx.font = "12px system-ui";
+    ctx.fillText("🏆 最佳记录: " + bestDist + "m", W/2, H*0.55+56);
+  }
+}
+
+function update(){
+  if(gameState !== "playing") return;
+  distanceCounter += speed * 0.5;
+  scoreDist = Math.floor(distanceCounter/5);
+  speed = baseSpeed + Math.floor(scoreDist/80)*0.5;
+  if(speed > maxSpeed) speed = maxSpeed;
+  obstacleTimer -= speed;
+  if(obstacleTimer <= 0){
+    spawnObstacle();
+    obstacleTimer = 40 + Math.random()*50 - speed*1.5;
+    if(obstacleTimer < 20) obstacleTimer = 20;
+  }
+  gemTimer -= speed;
+  if(gemTimer <= 0){
+    spawnGem();
+    gemTimer = 25 + Math.random()*35;
+    if(Math.random() < 0.4) spawnGem();
+  }
+  for(var i=obstacles.length-1; i>=0; i--){
+    obstacles[i].y += obstacles[i].speed;
+    var o = obstacles[i];
+    if(!shieldActive){
+      var px = playerCX(), py = playerCY();
+      if(px-14 < o.x+o.w && px+14 > o.x && py-18 < o.y+o.h && py+16 > o.y){
+        spawnParticles(px, py, "#ff4757", 30, 8);
+        shakeAmount = 12; flashAlpha = 0.4;
+        crash(); return;
+      }
+    }
+    if(o.y > H + 60) obstacles.splice(i,1);
+  }
+  for(var i=gems.length-1; i>=0; i--){
+    if(magnetActive){
+      var px2 = playerCX(), py2 = playerCY();
+      var dx = px2 - gems[i].x, dy = py2 - gems[i].y;
+      var dist = Math.sqrt(dx*dx+dy*dy);
+      if(dist < 200 && dist > 5){
+        gems[i].x += dx/dist*4;
+        gems[i].y += dy/dist*4;
+      }
+    }
+    gems[i].y += gems[i].speed;
+    gems[i].rotation += gems[i].rotSpeed;
+    var px3 = playerCX(), py3 = playerCY();
+    var dx2 = px3 - gems[i].x, dy2 = py3 - gems[i].y;
+    var dist2 = Math.sqrt(dx2*dx2+dy2*dy2);
+    if(dist2 < 24 + gems[i].size*0.5){
+      spawnParticles(gems[i].x, gems[i].y, "#facc15", 12, 4);
+      scoreGems++; gems.splice(i,1);
+    }else if(gems[i].y > H + 40){
+      gems.splice(i,1);
+    }
+  }
+  if(shieldActive){
+    shieldTimer--;
+    if(shieldTimer <= 0){ shieldActive = false; showToast("🛡️ 护盾已消失"); }
+  }
+  if(magnetActive){
+    magnetTimer--;
+    if(magnetTimer <= 0){ magnetActive = false; showToast("🧲 磁铁已消失"); }
+  }
+  if(laneSwitchAnim > 0){
+    laneSwitchAnim -= 0.12;
+    if(laneSwitchAnim < 0) laneSwitchAnim = 0;
+  }
+  for(var i=particles.length-1; i>=0; i--){
+    particles[i].x += particles[i].vx;
+    particles[i].y += particles[i].vy;
+    particles[i].vy += 0.1;
+    particles[i].life -= particles[i].decay;
+    if(particles[i].life <= 0) particles.splice(i,1);
+  }
+  if(shakeAmount > 0){ shakeAmount *= 0.85; if(shakeAmount < 0.2) shakeAmount = 0; }
+  if(flashAlpha > 0){ flashAlpha -= 0.04; if(flashAlpha < 0) flashAlpha = 0; }
+  updateHUD();
+}
+
+function crash(){
+  gameState = "crashed";
+  $("reviveDist").textContent = scoreDist + "m";
+  $("reviveGems").textContent = scoreGems;
+  setTimeout(function(){ $("reviveModal").classList.add("active"); }, 400);
+}
+
+function switchLane(dir){
+  if(gameState !== "playing") return;
+  var target = playerLane + dir;
+  if(target >= 0 && target < 3){
+    laneSwitchFrom = playerLane;
+    playerLane = target;
+    laneSwitchAnim = 1;
+  }
+}
+
+function updateHUD(){
+  $("distVal").textContent = scoreDist + "m";
+  $("gemVal").textContent = scoreGems;
+  $("bestVal").textContent = bestDist + "m";
+  var pct = Math.min(100, Math.floor((speed-baseSpeed)/(maxSpeed-baseSpeed)*100));
+  $("speedFill").style.width = pct + "%";
+}
+
+function updateButtons(){
+  $("btnShield").textContent = "🛡️ 护盾 (" + shieldsLeft + ")";
+  $("btnMagnet").textContent = "🧲 磁铁 (" + magnetsLeft + ")";
+  $("btnShield").disabled = shieldsLeft <= 0 || gameState !== "playing";
+  $("btnMagnet").disabled = magnetsLeft <= 0 || gameState !== "playing";
+  if(shieldActive) $("btnShield").textContent = "🛡️ 激活中";
+  if(magnetActive) $("btnMagnet").textContent = "🧲 激活中";
+}
+
+function startGame(){
+  scoreDist = 0; scoreGems = 0; speed = baseSpeed;
+  playerLane = 1; obstacles = []; gems = []; particles = [];
+  shieldActive = false; magnetActive = false;
+  shieldTimer = 0; magnetTimer = 0;
+  shakeAmount = 0; flashAlpha = 0;
+  reviveUsed = false; distanceCounter = 0;
+  obstacleTimer = 30; gemTimer = 40; laneSwitchAnim = 0;
+  gameState = "playing";
+  $("btnStart").textContent = "⏸ 暂停";
+  $("btnStart").style.background = "linear-gradient(135deg,#f97316,#ef4444)";
+  $("btnStart").style.boxShadow = "0 2px 12px rgba(239,68,68,0.3)";
+  updateHUD(); updateButtons();
+}
+
+function togglePause(){
+  if(gameState === "menu"){ startGame(); }
+  else if(gameState === "playing"){
+    gameState = "paused";
+    $("btnStart").textContent = "▶ 继续";
+    $("btnStart").style.background = "linear-gradient(135deg,#22d3a7,#0ea5e9)";
+    $("btnStart").style.boxShadow = "0 2px 12px rgba(34,211,167,0.3)";
+  } else if(gameState === "paused"){
+    gameState = "playing";
+    $("btnStart").textContent = "⏸ 暂停";
+    $("btnStart").style.background = "linear-gradient(135deg,#f97316,#ef4444)";
+    $("btnStart").style.boxShadow = "0 2px 12px rgba(239,68,68,0.3)";
+  }
+}
+
+function endGame(){
+  gameState = "menu";
+  $("btnStart").textContent = "▶ 开始";
+  $("btnStart").style.background = "linear-gradient(135deg,#22d3a7,#0ea5e9)";
+  $("btnStart").style.boxShadow = "0 2px 12px rgba(34,211,167,0.3)";
+  if(scoreDist > bestDist){ bestDist = scoreDist; showToast("🏆 新纪录！" + bestDist + "m"); saveGame(); }
+  updateHUD(); updateButtons();
+}
+
+function render(){
+  ctx.clearRect(0, 0, W, H);
+  var sx = 0, sy = 0;
+  if(shakeAmount > 0){ sx = (Math.random()-0.5)*shakeAmount; sy = (Math.random()-0.5)*shakeAmount; }
+  ctx.save(); ctx.translate(sx, sy);
+  if(shouldDraw() || gameState === "paused"){
+    drawRoad(); drawObstacles(); drawGems(); drawPlayer(); drawParticles();
+  }
+  ctx.restore();
+  if(flashAlpha > 0){ ctx.fillStyle = "rgba(255,255,255,"+flashAlpha+")"; ctx.fillRect(0,0,W,H); }
+  if(gameState === "menu") drawMenu();
+  if(gameState === "paused"){
+    ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 28px system-ui"; ctx.textAlign = "center";
+    ctx.fillText("⏸ 已暂停", W/2, H/2);
+  }
+}
+
+function gameLoop(){ update(); render(); animFrame = requestAnimationFrame(gameLoop); }
+
+canvas.addEventListener("pointerdown", function(e){
+  e.preventDefault();
+  if(gameState === "menu"){ startGame(); return; }
+  if(gameState !== "playing") return;
+  var rect = canvas.getBoundingClientRect();
+  var x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+  if(x < W/2) switchLane(-1); else switchLane(1);
+});
+canvas.addEventListener("touchmove", function(e){ e.preventDefault(); });
+
+function showToast(msg){
+  var t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function(){ t.remove(); }, 2200);
+}
+
+function showAdModal(){ $("adModal").classList.add("active"); }
+function hideAdModal(){ $("adModal").classList.remove("active"); }
+
+function watchAdForPowerup(){
+  hideAdModal();
+  if(adCooldown > Date.now()){ showToast("⏳ 广告冷却中，请稍后"); return; }
+  if(window.Adsgram){
+    try{
+      Adsgram.init({blockId: ADSGRAM_BLOCK_ID});
+      Adsgram.show({type: "reward"}).then(function(result){
+        if(result && result.done) grantPowerupReward();
+        else showToast("⚠️ 广告未完成，请完整观看");
+      }).catch(function(err){ console.log("Adsgram:",err); showToast("⚠️ 广告加载失败"); });
+    }catch(e){ showToast("⚠️ 广告暂不可用"); }
+  }else{ setTimeout(function(){ grantPowerupReward(); }, 1200); }
+}
+
+function watchAdForRevive(){
+  $("reviveModal").classList.remove("active");
+  if(window.Adsgram){
+    try{
+      Adsgram.init({blockId: ADSGRAM_BLOCK_ID});
+      Adsgram.show({type: "reward"}).then(function(result){
+        if(result && result.done) doRevive();
+        else { reviveUsed = true; endGame(); }
+      }).catch(function(err){ console.log("Adsgram:",err); reviveUsed = true; endGame(); });
+    }catch(e){ reviveUsed = true; endGame(); }
+  }else{ setTimeout(function(){ doRevive(); }, 1200); }
+}
+
+function grantPowerupReward(){
+  shieldsLeft += 2; magnetsLeft += 2;
+  adCooldown = Date.now() + 60000;
+  showToast("🎁 获得 +2 护盾 +2 磁铁！");
+  updateButtons(); saveGame();
+}
+
+function doRevive(){
+  shieldActive = true; shieldTimer = 250;
+  gameState = "playing"; obstacles = [];
+  for(var i=0; i<5; i++){
+    var lane = Math.floor(Math.random()*3);
+    obstacles.push({
+      lane: lane, x: 0, y: -60 - i*80,
+      w: laneW*0.6, h: 20, speed: speed, passed: false
+    });
+  }
+  obstacles.forEach(function(o){ o.x = lanesX[o.lane] - o.w/2; });
+  gems = []; obstacleTimer = 60;
+  showToast("💫 护盾复活！5秒无敌");
+  updateButtons();
+}
+
+function activateShield(){
+  if(shieldsLeft <= 0 || gameState !== "playing") return;
+  shieldsLeft--; shieldActive = true; shieldTimer = 400;
+  showToast("🛡️ 护盾激活！8秒内无敌");
+  updateButtons(); saveGame();
+}
+
+function activateMagnet(){
+  if(magnetsLeft <= 0 || gameState !== "playing") return;
+  magnetsLeft--; magnetActive = true; magnetTimer = 400;
+  showToast("🧲 磁铁激活！8秒内自动吸宝石");
+  updateButtons(); saveGame();
+}
+
+$("btnShield").addEventListener("click", activateShield);
+$("btnMagnet").addEventListener("click", activateMagnet);
+$("btnGetPower").addEventListener("click", showAdModal);
+$("btnAdConfirm").addEventListener("click", watchAdForPowerup);
+$("btnAdCancel").addEventListener("click", hideAdModal);
+$("adModal").addEventListener("click", function(e){ if(e.target === $("adModal")) hideAdModal(); });
+$("btnReviveWatch").addEventListener("click", watchAdForRevive);
+$("btnReviveEnd").addEventListener("click", function(){
+  $("reviveModal").classList.remove("active"); reviveUsed = true; endGame();
+});
+$("reviveModal").addEventListener("click", function(e){
+  if(e.target === $("reviveModal")){ $("reviveModal").classList.remove("active"); reviveUsed = true; endGame(); }
+});
+$("btnStart").addEventListener("click", togglePause);
+$("bannerZone").addEventListener("click", function(){
+  window._bannerClicks = (window._bannerClicks || 0) + 1;
+});
+
+function saveGame(){
+  try{ localStorage.setItem("neondash_data", JSON.stringify({bestDist:bestDist, shieldsLeft:shieldsLeft, magnetsLeft:magnetsLeft})); }catch(e){}
+}
+
+function loadGame(){
+  try{
+    var data = JSON.parse(localStorage.getItem("neondash_data"));
+    if(data){
+      bestDist = data.bestDist || 0;
+      shieldsLeft = data.shieldsLeft !== undefined ? data.shieldsLeft : 2;
+      magnetsLeft = data.magnetsLeft !== undefined ? data.magnetsLeft : 2;
+    }
+  }catch(e){}
+}
+
+function initBannerAd(){
+  var bz = $("bannerZone");
+  if(window.Adsgram && typeof window.Adsgram.init === "function"){
+    try{
+      Adsgram.init({blockId: ADSGRAM_BLOCK_ID});
+      Adsgram.showBanner({container: "#bannerZone"});
+      console.log("ADSGRAM banner loaded");
+      bz.innerHTML = "";
+    }catch(e){
+      bz.innerHTML = '<div class="banner-placeholder"><div class="banner-label">- 广告 -</div>ADSGRAM</div>';
+    }
+  }
+}
+
+function initTelegram(){
+  if(window.Telegram && window.Telegram.WebApp){
+    var tg = window.Telegram.WebApp;
+    tg.ready(); tg.expand();
+    tg.setHeaderColor("#0a0b1a"); tg.setBackgroundColor("#0a0b1a");
+  }
+}
+
+function init(){
+  resize(); window.addEventListener("resize", resize);
+  loadGame(); initTelegram();
+  updateHUD(); updateButtons();
+  var sf = $("starfield");
+  for(var i=0; i<40; i++){
+    var star = document.createElement("div"); star.className = "star";
+    var size = 1 + Math.random()*2;
+    star.style.width = size+"px"; star.style.height = size+"px";
+    star.style.left = Math.random()*100+"%"; star.style.top = Math.random()*100+"%";
+    star.style.setProperty("--dur", (2+Math.random()*4)+"s");
+    star.style.animationDelay = Math.random()*4+"s";
+    sf.appendChild(star);
+  }
+  gameLoop(); setInterval(saveGame, 15000); setTimeout(initBannerAd, 3000);
+}
+
+if(document.readyState === "loading"){ document.addEventListener("DOMContentLoaded", init); }
+else{ init(); }
+
+})();
+</script>
+</body>
+</html>
